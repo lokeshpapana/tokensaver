@@ -2,7 +2,7 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-    outDir: '../backend/static',
+    outDir: './dist',
     server: {
         port: 4321,
     },

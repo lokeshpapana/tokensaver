@@ -254,7 +254,7 @@ async def verify_firebase_token(
 
 async def _get_user_tier(uid: str) -> str:
     """Fetch user's tier from Firestore with timeout."""
-    async def _get():
+    def _get():
         doc = db.collection(USERS_COLLECTION).document(uid).get()
         if doc.exists:
             data = doc.to_dict()
@@ -274,7 +274,7 @@ async def _get_user_tier(uid: str) -> str:
 
 async def get_or_create_user(uid: str, email: Optional[str] = None, display_name: Optional[str] = None) -> User:
     """Get existing user or create new one with default tier."""
-    async def _get_or_create():
+    def _get_or_create():
         user_ref = db.collection(USERS_COLLECTION).document(uid)
         doc = user_ref.get()
         
@@ -305,7 +305,7 @@ async def get_or_create_user(uid: str, email: Optional[str] = None, display_name
 
 async def update_user_tier(uid: str, new_tier: str) -> bool:
     """Update user's tier (admin only)."""
-    async def _update():
+    def _update():
         db.collection(USERS_COLLECTION).document(uid).update({"tier": new_tier})
         return True
     
@@ -333,7 +333,7 @@ class FirestoreAPIKeyManager:
     
     def generate_key(self, uid: str, tier: str = "free", description: str = "") -> str:
         """Generate new API key for user."""
-        async def _generate():
+        try:
             raw_key = f"tsk_{hashlib.sha256(os.urandom(32)).hexdigest()[:32]}"
             key_hash = self._hash_key(raw_key)
             prefix = self._key_prefix(raw_key)
@@ -346,40 +346,34 @@ class FirestoreAPIKeyManager:
                 description=description,
                 prefix=prefix,
             )
-            
+
             db.collection(API_KEYS_COLLECTION).document(key_hash).set(api_key.to_dict())
             return raw_key
-        
-        try:
-            return await run_in_thread(_generate, timeout=FIRESTORE_TIMEOUT)
         except Exception as e:
             logger.error(f"Failed to generate API key for {uid}: {e}")
             raise HTTPException(status_code=500, detail="Failed to generate API key")
     
     def validate_key(self, raw_key: str) -> Optional[APIKey]:
         """Validate API key and update usage stats."""
-        async def _validate():
+        try:
             key_hash = self._hash_key(raw_key)
             doc = db.collection(API_KEYS_COLLECTION).document(key_hash).get()
-            
+
             if not doc.exists:
                 return None
-            
+
             data = doc.to_dict()
             if not data.get("is_active", False):
                 return None
-            
+
             # Update last_used and increment request count
             doc.reference.update({
                 "last_used": datetime.now(timezone.utc).isoformat(),
                 "total_requests": firestore.Increment(1),
             })
-            
+
             data["key_hash"] = key_hash
             return APIKey(**data)
-        
-        try:
-            return await run_in_thread(_validate, timeout=FIRESTORE_TIMEOUT)
         except Exception as e:
             logger.warning(f"API key validation failed: {e}")
             return None
@@ -680,7 +674,7 @@ async def save_to_history(
     pages: int,
 ) -> str:
     """Save conversion history to Firestore (user-scoped or anonymous)."""
-    async def _save():
+    def _save():
         if uid:
             # User-scoped history
             user_ref = db.collection(USERS_COLLECTION).document(uid)
@@ -716,7 +710,7 @@ async def save_to_history(
 
 async def load_history(uid: Optional[str], limit: int = 50) -> List[HistoryRecord]:
     """Load conversion history for user or anonymous."""
-    async def _load():
+    def _load():
         if uid:
             query = db.collection(USERS_COLLECTION).document(uid).collection(HISTORY_COLLECTION)
         else:
@@ -739,7 +733,7 @@ async def get_stats(uid: Optional[str]) -> Dict:
     if not uid:
         return {"total_conversions": 0, "total_text_tokens_saved": 0, "avg_savings_percent": 0}
     
-    async def _get_stats():
+    def _get_stats():
         docs = db.collection(USERS_COLLECTION).document(uid).collection(HISTORY_COLLECTION).stream()
         
         total = 0

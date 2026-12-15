@@ -115,7 +115,6 @@ async function apiRequest(endpoint: string, options: RequestInit = {}) {
     const response = await fetch(`${API_BASE}${endpoint}`, {
         ...options,
         headers,
-        credentials: 'include',
     });
 
     if (!response.ok) {
@@ -260,7 +259,7 @@ async function estimateTokens() {
     }
 
     try {
-        const data = await apiRequest('/estimate', {
+        const data = await apiRequest('/estimate?mode=dense', {
             method: 'POST',
             body: JSON.stringify({ text: inputText, mode: 'dense' }),
         });
@@ -321,9 +320,9 @@ async function convertToPng() {
             Converting...
         `);
 
-        const data = await apiRequest('/convert-text', {
+        const data = await apiRequest('/convert-text?mode=dense&line_numbers=false&optimize=true&filename=text.txt', {
             method: 'POST',
-            body: JSON.stringify({ text: inputText, filename: 'text.txt', mode: 'dense', line_numbers: false, optimize: true }),
+            body: JSON.stringify({ text: inputText }),
         });
 
         // Update output
@@ -432,7 +431,6 @@ async function apiRequest(endpoint: string, options: RequestInit = {}) {
     const response = await fetch(`${API_BASE}${endpoint}`, {
         ...options,
         headers: { 'Content-Type': 'application/json', ...options.headers as Record<string, string> },
-        credentials: 'include',
     });
     if (!response.ok) {
         let detail = `HTTP ${response.status}`;

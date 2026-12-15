@@ -57,6 +57,8 @@
 | `FIREBASE_DEV_MODE` | `false` |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | (paste full service account JSON) |
 
+Use the Render Blueprint settings in `render.yaml`: the service root is `backend/`, so the build command is `pip install -r requirements.txt` and the start command is `gunicorn app:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`.
+
 ### 3. Frontend → Vercel
 ```bash
 # Vercel.com → New Project → Import this repo
@@ -90,7 +92,9 @@ python -m uvicorn app:app --reload --port 8000
 
 # Terminal 2: Frontend
 cd frontend
-npm install
+cp .env.example .env
+# Set VITE_API_BASE=http://localhost:8000/api in .env
+npm ci
 npm run dev
 ```
 
@@ -103,6 +107,16 @@ npm run dev
 | Anonymous | 20 | 5MB | 1M | 5 |
 | Free | 100 | 10MB | 50M | 20 |
 | Pro | 500 | 50MB | 200M | 50 |
+
+---
+
+## 🧪 Backend Tests
+
+```bash
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
 
 ---
 

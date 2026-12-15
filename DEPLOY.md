@@ -12,8 +12,8 @@
 1. Push to GitHub
 2. Render.com > New Web Service > Connect repo
 3. Root: `backend/`
-4. Build Command: `cd frontend && npm install && npm run build && cd ../backend && pip install -r requirements.txt`
-5. Start Command: `cd backend && gunicorn app:app --workers 4 --bind 0.0.0.0:$PORT`
+4. Build Command: `pip install -r requirements.txt`
+5. Start Command: `gunicorn app:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`
 6. Environment Variables:
    - `FIREBASE_DEV_MODE=false`
    - `FIREBASE_SERVICE_ACCOUNT_JSON` (paste entire service account JSON)
@@ -48,7 +48,9 @@ python -m uvicorn app:app --reload --port 8000
 
 # Terminal 2: Frontend
 cd frontend
-npm install
+cp .env.example .env
+# Set VITE_API_BASE=http://localhost:8000/api in .env
+npm ci
 npm run dev
 ```
 
@@ -135,7 +137,9 @@ cd frontend && npm run build
 cd backend && export FIREBASE_DEV_MODE=true && python -m uvicorn app:app --reload --port 8000
 
 # Run tests
-cd backend && python -m pytest
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ---
@@ -156,4 +160,4 @@ cd backend && python -m pytest
 
 **Build fails:**
 - Clear node_modules and reinstall: `rm -rf node_modules && npm install`
-- Check Node version (18+ required)
+- Check Node version (22.12+ required)

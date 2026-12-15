@@ -171,13 +171,13 @@ async def convert_file(
 
         await save_to_history(
             uid=user_ctx.get("uid"),
-            original_filename=file.filename,
+            filename=file.filename,
             file_type=file_type,
             char_count=savings.chars_total,
             text_tokens=savings.text_tokens,
             image_tokens=savings.total_image_tokens,
             savings_percent=savings.savings_percent,
-            num_pages=savings.pages,
+            pages=savings.pages,
         )
 
         return JSONResponse(
@@ -234,13 +234,13 @@ async def convert_text(
 
         await save_to_history(
             uid=user_ctx.get("uid"),
-            original_filename=filename,
+            filename=filename,
             file_type="txt",
             char_count=savings.chars_total,
             text_tokens=savings.text_tokens,
             image_tokens=savings.total_image_tokens,
             savings_percent=savings.savings_percent,
-            num_pages=savings.pages,
+            pages=savings.pages,
         )
 
         return JSONResponse(
@@ -311,13 +311,13 @@ async def convert_batch(
 
                 await save_to_history(
                     uid=user_ctx.get("uid"),
-                    original_filename=upload_file.filename,
+                    filename=upload_file.filename,
                     file_type=file_type,
                     char_count=savings.chars_total,
                     text_tokens=savings.text_tokens,
                     image_tokens=savings.total_image_tokens,
                     savings_percent=savings.savings_percent,
-                    num_pages=savings.pages,
+                    pages=savings.pages,
                 )
             finally:
                 os.unlink(tmp_path)

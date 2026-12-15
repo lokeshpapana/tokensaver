@@ -13,8 +13,8 @@
 2. New → Web Service → Connect GitHub → `lokeshpapana/tokensaver`
 3. Settings:
    - **Root Directory**: `backend`
-   - **Build Command**: `cd ../frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt`
-   - **Start Command**: `gunicorn app:app --workers 4 --bind 0.0.0.0:$PORT`
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `gunicorn app:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`
 4. Environment Variables:
    ```
    FIREBASE_DEV_MODE=false
@@ -73,7 +73,9 @@ python -m uvicorn app:app --reload --port 8000
 
 # Terminal 2: Frontend
 cd frontend
-npm install
+cp .env.example .env
+# Set VITE_API_BASE=http://localhost:8000/api in .env
+npm ci
 npm run dev
 ```
 
