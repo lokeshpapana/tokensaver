@@ -94,16 +94,6 @@ For deployment later, see [`DEPLOY.md`](DEPLOY.md); deployment is not needed to 
 
 ---
 
-## 📊 Rate Limits (per hour)
-
-| Tier | Requests | File Size | Text Chars | Batch Files |
-|------|----------|-----------|------------|-------------|
-| Anonymous | 20 | 5MB | 1M | 5 |
-| Free | 100 | 10MB | 50M | 20 |
-| Pro | 500 | 50MB | 200M | 50 |
-
----
-
 ## 🧪 Backend Tests
 
 ```bash
