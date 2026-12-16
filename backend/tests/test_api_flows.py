@@ -65,3 +65,21 @@ def test_cross_origin_preflight_without_credentials():
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "*"
     assert "access-control-allow-credentials" not in response.headers
+
+
+def test_short_text_reports_when_image_is_estimated_to_use_more_tokens():
+    text = "x\n" * 12
+
+    with TestClient(app) as client:
+        estimate = client.post("/api/estimate?mode=dense", json={"text": text})
+        conversion = client.post(
+            "/api/convert-text?mode=dense",
+            json={"text": text},
+        )
+
+    assert estimate.status_code == 200
+    assert estimate.json()["would_be_worse"] is True
+    assert estimate.json()["estimated_savings_percent"] < 0
+    assert conversion.status_code == 200
+    assert conversion.json()["stats"]["savings_percent"] < 0
+    assert "more tokens" in conversion.json()["stats"]["recommendation"]

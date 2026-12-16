@@ -22,19 +22,7 @@
 1. Vercel.com > New Project > Import GitHub repo
 2. Root: `frontend/`
 3. Framework: Astro (auto-detected)
-4. Environment Variables (from Firebase config):
-   - `PUBLIC_FIREBASE_API_KEY`
-   - `PUBLIC_FIREBASE_AUTH_DOMAIN`
-   - `PUBLIC_FIREBASE_PROJECT_ID`
-   - `PUBLIC_FIREBASE_STORAGE_BUCKET`
-   - `PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-   - `PUBLIC_FIREBASE_APP_ID`
-   - `VITE_API_BASE=https://your-backend.onrender.com/api`
-
-### 4. Update Firebase Authorized Domains
-Add both domains to Firebase Auth > Settings > Authorized domains:
-- `your-frontend.vercel.app`
-- `your-backend.onrender.com`
+4. Set `PUBLIC_API_BASE=https://your-backend.onrender.com/api`.
 
 ---
 
@@ -49,7 +37,7 @@ python -m uvicorn app:app --reload --port 8000
 # Terminal 2: Frontend
 cd frontend
 cp .env.example .env
-# Set VITE_API_BASE=http://localhost:8000/api in .env
+# Set PUBLIC_API_BASE=http://localhost:8000/api in .env
 npm ci
 npm run dev
 ```

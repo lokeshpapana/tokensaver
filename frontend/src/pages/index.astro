@@ -3,11 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TokenSaver - Cut LLM Token Costs by 89%</title>
+    <meta name="description" content="Try TokenSaver: turn text and code into downloadable PNG pages for use with vision-capable language models.">
+    <meta property="og:title" content="TokenSaver — text and code to PNG">
+    <meta property="og:description" content="See your text rendered as image pages and compare rough token estimates in an interactive demo.">
+    <meta property="og:type" content="website">
+    <title>TokenSaver — Text and Code to PNG</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
         :root {
             --bg-primary: #0f172a;
@@ -211,6 +214,34 @@
 
         .btn-icon { padding: 10px 14px; gap: 6px; }
         .btn-icon svg { width: 18px; height: 18px; }
+        .hero-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+        .badge-demo { background: var(--bg-tertiary); color: var(--text-primary); }
+        .demo-note { color: var(--text-muted); font-size: 0.82rem; }
+        .estimate-note { padding: 12px 16px; color: var(--text-secondary); font-size: 0.85rem; }
+        .preview-panel {
+            min-height: 300px; padding: 16px; display: grid; align-content: start; gap: 16px;
+            background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--radius);
+        }
+        .preview-empty { min-height: 260px; display: grid; place-content: center; text-align: center; color: var(--text-muted); }
+        .preview-empty strong { color: var(--text-secondary); font-weight: 600; }
+        .preview-page { margin: 0; padding: 8px; background: #1e1e1e; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+        .preview-page img { display: block; width: 100%; height: auto; }
+        .preview-page figcaption { padding: 8px 4px 2px; color: #c9d1d9; font-size: 0.8rem; }
+        .flow-section { padding: 40px 0 16px; }
+        .section-heading { margin-bottom: 20px; grid-column: 1 / -1; }
+        .section-heading p { max-width: 700px; margin-top: 8px; color: var(--text-secondary); }
+        .flow-grid, .example-grid { display: grid; gap: 16px; }
+        @media (min-width: 768px) { .flow-grid, .example-grid { grid-template-columns: repeat(3, 1fr); } }
+        .flow-card, .example-card {
+            padding: 20px; background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
+        }
+        .flow-card p, .example-card p { margin-top: 8px; color: var(--text-secondary); font-size: 0.9rem; }
+        .flow-step { color: var(--accent); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+        .example-card pre {
+            margin-top: 12px; padding: 12px; overflow-x: auto; background: var(--input-bg);
+            border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary);
+            font: 0.78rem/1.6 'JetBrains Mono', monospace;
+        }
 
         /* Center Actions */
         .center-actions {
@@ -231,6 +262,7 @@
         .stat-label { font-size: 0.8rem; color: var(--text-muted); }
         .stat-value { font-weight: 600; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; }
         .stat-value.savings { color: var(--accent); }
+        .stat-value.loss { color: #ef4444; }
 
         /* Progress Ring */
         .progress-ring {
@@ -312,9 +344,9 @@
             </a>
 
             <nav class="desktop-nav" aria-label="Main navigation">
-                <a href="#features" class="nav-link">Features</a>
-                <a href="#api" class="nav-link">API</a>
-                <a href="#pricing" class="nav-link">Pricing</a>
+                <a href="#converter" class="nav-link">Try the demo</a>
+                <a href="#how-it-works" class="nav-link">How it works</a>
+                <a href="#examples" class="nav-link">Examples</a>
                 <a href="https://github.com/lokeshpapana/tokensaver" target="_blank" rel="noopener" class="nav-link">GitHub</a>
             </nav>
 
@@ -327,9 +359,6 @@
                         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
                     </svg>
                 </button>
-
-                <a href="#signup" class="btn btn-secondary d-none d-md-inline-flex">Sign Up</a>
-                <a href="#login" class="btn btn-primary d-none d-md-inline-flex">Log In</a>
 
                 <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24">
@@ -349,31 +378,31 @@
             </button>
         </div>
         <nav class="mobile-nav" aria-label="Mobile navigation">
-            <a href="#features" class="nav-link">Features</a>
-            <a href="#api" class="nav-link">API</a>
-            <a href="#pricing" class="nav-link">Pricing</a>
+            <a href="#converter" class="nav-link">Try the demo</a>
+            <a href="#how-it-works" class="nav-link">How it works</a>
+            <a href="#examples" class="nav-link">Examples</a>
             <a href="https://github.com/lokeshpapana/tokensaver" target="_blank" rel="noopener" class="nav-link">GitHub</a>
-            <div style="height: 1px; background: var(--border); margin: 16px 0;"></div>
-            <a href="#signup" class="btn btn-secondary" style="text-align:center;">Sign Up</a>
-            <a href="#login" class="btn btn-primary" style="text-align:center;">Log In</a>
         </nav>
     </aside>
 
     <main id="main-content">
         <!-- Hero -->
         <section class="hero" aria-labelledby="hero-title">
-            <span class="hero-badge">Free • No Login Required • 89% Token Savings</span>
-<h1 id="hero-title">Convert Text to Dense PNG Images</h1>
-            <p>Slash LLM token costs by up to 89%. Paste text or upload files — get dense PNGs optimized for vision models.</p>
-</section>
+            <span class="hero-badge">Interactive demo · No sign-in required</span>
+            <h1 id="hero-title">Turn text into image pages for vision-capable AI</h1>
+            <p>Paste text or code, preview the generated PNG pages, and compare rough token estimates. Actual image-token billing varies by model and provider.</p>
+            <div class="hero-actions">
+                <button class="btn btn-primary" id="runSample">Run a sample conversion</button>
+                <a class="btn btn-secondary" href="#converter">Use your own text</a>
+            </div>
+        </section>
 
         <!-- Tool Card -->
-        <section class="tool-card" aria-labelledby="tool-title">
+        <section id="converter" class="tool-card" aria-labelledby="tool-title">
             <div class="tool-header">
                 <h2 id="tool-title" class="tool-title">Text to PNG Converter</h2>
                 <div class="tool-badges">
-                    <span class="badge badge-free">Free</span>
-                    <span class="badge badge-pro">Pro: 50MB files</span>
+                    <span class="badge badge-demo">Demo · no account needed</span>
                 </div>
             </div>
 
@@ -382,18 +411,19 @@
                     <!-- Input Area -->
                     <div class="text-area-wrapper input-area">
                         <div class="area-header">
-                            <span class="area-label">Input Text</span>
+                            <span class="area-label">1. Add text or code</span>
                             <span class="word-count" id="inputCount">0 words, 0 chars</span>
                         </div>
                         <div class="textarea-container">
                             <textarea id="inputText" placeholder="Paste your text, code, or documentation here..." aria-label="Input text to convert" spellcheck="false"></textarea>
                         </div>
                         <div class="textarea-actions">
+                            <button class="btn btn-secondary btn-icon" id="loadSample">Load example</button>
                             <label class="btn btn-secondary btn-icon" for="fileInput">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
                                 <span>Upload File</span>
                             </label>
-                            <input type="file" id="fileInput" class="file-input" accept=".txt,.py,.js,.ts,.json,.md,.html,.css,.xml,.yaml,.pdf,.docx" aria-label="Upload file">
+                            <input type="file" id="fileInput" class="file-input" accept=".txt,.py,.js,.ts,.jsx,.tsx,.json,.jsonl,.md,.html,.htm,.css,.xml,.yaml,.yml,.toml,.ini,.cfg,.csv,.tsv,.log,.sql,.sh,.bash,.rb,.go,.rs,.java,.c,.cpp,.h,.hpp,.cs,.php,.swift,.kt,.r,.scala,.dart,.vue,.svelte" aria-label="Upload a plain-text or code file">
                             <button class="btn btn-secondary btn-icon" id="clearInput" aria-label="Clear input">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                                 <span>Clear</span>
@@ -404,24 +434,23 @@
                     <!-- Output Area -->
                     <div class="text-area-wrapper output-area">
                         <div class="area-header">
-                            <span class="area-label">Output Image (Base64 PNG)</span>
-                            <span class="word-count" id="outputInfo">Ready to convert</span>
+                            <span class="area-label">2. Preview generated PNG pages</span>
+                            <span class="word-count" id="outputInfo">Your preview will appear here</span>
                         </div>
-                        <div class="textarea-container">
-                            <textarea id="outputText" readonly placeholder="Your dense PNG will appear here as base64..." aria-label="Output base64 PNG" spellcheck="false"></textarea>
+                        <div id="outputPreview" class="preview-panel" aria-live="polite">
+                            <div class="preview-empty">
+                                <strong>Your PNG preview will appear here</strong>
+                                <span>Run the sample or enter text and convert.</span>
+                            </div>
                         </div>
-                        <div class="textarea-actions" style="justify-content: flex-end;">
-                            <button class="btn btn-secondary btn-icon" id="copyOutput" aria-label="Copy base64 to clipboard">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                                <span>Copy Base64</span>
-                            </button>
-                            <button class="btn btn-primary btn-icon" id="downloadPng" aria-label="Download as PNG file">
+                        <div class="textarea-actions">
+                            <button class="btn btn-primary btn-icon" id="downloadPng" aria-label="Download the first page as a PNG file" disabled>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                 <span>Download PNG</span>
                             </button>
-                            <button class="btn btn-secondary btn-icon" id="downloadZip" aria-label="Download as ZIP">
+                            <button class="btn btn-secondary btn-icon" id="downloadZip" aria-label="Download all pages as a ZIP file" disabled>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                <span>Download ZIP</span>
+                                <span>Download all pages (.zip)</span>
                             </button>
                         </div>
                     </div>
@@ -431,41 +460,32 @@
                 <div class="center-actions">
                     <button class="btn btn-primary" id="convertBtn" style="padding: 14px 32px; font-size: 1rem;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                        Convert to PNG
+                        3. Convert to PNG
                     </button>
                     <button class="btn btn-secondary" id="estimateBtn">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
                         Estimate Tokens
                     </button>
-                    <button class="btn btn-secondary" id="checkAiBtn">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                        Check AI Score
-                    </button>
                 </div>
+                <p class="estimate-note" id="estimateStatus" role="status" aria-live="polite">Estimates are approximate: text tokens use a character heuristic and image tokens use an image-tile estimate. Actual billing depends on the model/provider.</p>
 
                 <!-- Stats Bar -->
                 <div class="stats-bar" role="status" aria-live="polite">
                     <div class="stat-item">
-                        <span class="stat-label">Text Tokens</span>
-                        <span class="stat-value" id="statTextTokens">0</span>
+                        <span class="stat-label">Est. text tokens</span>
+                        <span class="stat-value" id="statTextTokens">—</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-label">Image Tokens</span>
-                        <span class="stat-value" id="statImageTokens">0</span>
+                        <span class="stat-label">Est. image tokens</span>
+                        <span class="stat-value" id="statImageTokens">—</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-label">Savings</span>
-                        <span class="stat-value savings" id="statSavings">0%</span>
+                        <span class="stat-label">Est. token change</span>
+                        <span class="stat-value savings" id="statChange">—</span>
                     </div>
                     <div class="stat-item" style="margin-left: auto;">
-                        <span class="stat-label">Compression</span>
-                        <span class="stat-value" id="statRatio">0x</span>
-                    </div>
-                    <div class="stat-item">
-                        <div class="progress-ring" id="progressRing" role="img" aria-label="Compression progress">
-                            <svg><circle class="progress-ring__bg" cx="24" cy="24" r="22"/><circle class="progress-ring__circle" cx="24" cy="24" r="22"/></svg>
-                            <span class="progress-ring__text" id="progressText">0%</span>
-                        </div>
+                        <span class="stat-label">Text/image ratio</span>
+                        <span class="stat-value" id="statRatio">—</span>
                     </div>
                 </div>
             </div>
@@ -473,54 +493,71 @@
 
         <!-- Features -->
         <section id="features" class="features" aria-labelledby="features-title">
-            <h2 id="features-title" style="display:none;">Features</h2>
+            <h2 id="features-title" class="section-heading">What this demo does</h2>
             <article class="feature-card">
                 <div class="feature-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
                 </div>
-                <h3>89% Token Reduction</h3>
-                <p>Dense PNG encoding fits 10x more text per vision token. Save dramatically on LLM API costs.</p>
+                <h3>Rough token comparison</h3>
+                <p>Compare a character-based text estimate with an estimate based on the generated image dimensions. It is not a provider billing quote.</p>
             </article>
             <article class="feature-card">
                 <div class="feature-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 </div>
-                <h3>Multi-Format Support</h3>
-                <p>Upload PDF, DOCX, code files, or paste directly. Supports 40+ file types including .py, .js, .pdf, .docx.</p>
+                <h3>Text and code input</h3>
+                <p>Paste content or load common plain-text and code files. Long inputs are rendered across numbered PNG pages.</p>
             </article>
             <article class="feature-card">
                 <div class="feature-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
                 </div>
-                <h3>Code Optimization</h3>
-                <p>Auto-removes blank lines, reduces Python indentation 4→2 spaces, compacts JS braces — before rendering.</p>
+                <h3>Preview and download</h3>
+                <p>Inspect generated image pages in the browser, then download a PNG or a ZIP containing all pages.</p>
             </article>
         </section>
 
-        <!-- API Section -->
-        <section id="api" class="tool-card" style="margin-top: 32px;">
-            <div class="tool-header"><h2 class="tool-title">Developer API</h2></div>
-            <div class="tool-body">
-                <p style="color: var(--text-secondary); margin-bottom: 16px;">Integrate TokenSaver into your workflow with our REST API.</p>
-                <div style="background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; overflow-x: auto; white-space: pre;">
-<span style="color: var(--text-muted);"># Convert file</span>
-curl -X POST https://api.tokensaver.dev/api/convert \
-  -F "file=@code.py" \
-  -F "mode=dense"
+        <section id="how-it-works" class="flow-section" aria-labelledby="how-title">
+            <div class="section-heading">
+                <h2 id="how-title">How it works</h2>
+                <p>A small, transparent demo of turning text into image input for vision-capable models.</p>
+            </div>
+            <div class="flow-grid">
+                <article class="flow-card"><span class="flow-step">Step 1</span><h3>Provide text</h3><p>Paste text/code, load the example, or open a supported plain-text file.</p></article>
+                <article class="flow-card"><span class="flow-step">Step 2</span><h3>Render image pages</h3><p>TokenSaver lays out the text as PNG pages and shows them here for inspection.</p></article>
+                <article class="flow-card"><span class="flow-step">Step 3</span><h3>Compare and download</h3><p>Review rough token estimates, then save the first page or download all pages in a ZIP.</p></article>
+            </div>
+        </section>
 
-<span style="color: var(--text-muted);"># Convert text</span>
-curl -X POST https://api.tokensaver.dev/api/convert-text \
-  -H "Content-Type: application/json" \
-  -d '{{"text": "your code", "mode": "dense"}}'
+        <section id="examples" class="flow-section" aria-labelledby="examples-title">
+            <div class="section-heading">
+                <h2 id="examples-title">A before-and-after you can try</h2>
+                <p>The left side is the source. Run the sample at the top to generate the actual PNG preview—no mock result or prefilled savings claim.</p>
+            </div>
+            <div class="example-grid">
+                <article class="example-card"><span class="flow-step">Before · Python</span><pre>def summarize(items):
+    total = sum(items)
+    average = total / len(items) if items else 0
+    return &#123;
+        "count": len(items),
+        "total": total,
+        "average": round(average, 2),
+    &#125;
 
-<span style="color: var(--text-muted);"># Batch convert (returns ZIP)</span>
-curl -X POST "https://api.tokensaver.dev/api/convert-batch?mode=dense" \
-  -F "files=@file1.py" -F "files=@file2.js" -o batch.zip
-                </div>
-                <div style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
-                    <a href="https://github.com/lokeshpapana/tokensaver" target="_blank" rel="noopener" class="btn btn-secondary">GitHub Repo</a>
-                    <a href="#docs" class="btn btn-secondary">API Docs</a>
-                </div>
+samples = [12, 18, 24, 31]
+print(summarize(samples))</pre><p>Source text is converted by the live demo.</p><button class="btn btn-secondary btn-sm" data-sample="python">Load Python example</button></article>
+                <article class="example-card"><span class="flow-step">Before · JSON</span><pre>&#123;
+  "project": "TokenSaver",
+  "purpose": "Render text as PNG pages",
+  "inputs": ["plain text", "code", "documentation"],
+  "output": &#123;
+    "format": "PNG",
+    "supports_multiple_pages": true
+  &#125;
+&#125;</pre><p>Try structured data as another input.</p><button class="btn btn-secondary btn-sm" data-sample="json">Load JSON example</button></article>
+                <article class="example-card"><span class="flow-step">Before · Notes</span><pre>1. Paste text
+2. Render PNG
+3. Preview and download</pre><p>After conversion, the actual generated image appears in the preview above. Counts are approximate and model-dependent.</p><button class="btn btn-secondary btn-sm" data-sample="notes">Load notes example</button></article>
             </div>
         </section>
     </main>
@@ -533,45 +570,30 @@ curl -X POST "https://api.tokensaver.dev/api/convert-batch?mode=dense" \
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
                         TokenSaver
                     </a>
-                    <p>Convert text to dense PNG images. Cut LLM token costs by up to 89%.</p>
+                    <p>A demo for rendering text and code as image pages for vision-capable language models.</p>
                 </div>
                 <div class="footer-col">
                     <h4>Product</h4>
-                    <a href="#features">Features</a>
-                    <a href="#api">API</a>
-                    <a href="#pricing">Pricing</a>
+                    <a href="#converter">Try the demo</a>
+                    <a href="#how-it-works">How it works</a>
+                    <a href="#examples">Examples</a>
                     <a href="https://github.com/lokeshpapana/tokensaver" target="_blank" rel="noopener">GitHub</a>
                 </div>
                 <div class="footer-col">
-                    <h4>Tools</h4>
-                    <a href="#">Text to PNG</a>
-                    <a href="#">Batch Convert</a>
-                    <a href="#">API Keys</a>
-                    <a href="#">History</a>
-                </div>
-                <div class="footer-col">
-                    <h4>Company</h4>
-                    <a href="#">About</a>
-                    <a href="#">Blog</a>
-                    <a href="#">Contact</a>
-                    <a href="#">Privacy</a>
+                    <h4>Demo notes</h4>
+                    <p class="demo-note">Token counts are estimates and vary by model/provider. Do not submit secrets or sensitive text.</p>
                 </div>
             </div>
             <div class="footer-bottom">
-                <span>© 2024 TokenSaver. Open source under MIT.</span>
+                <span>TokenSaver demo · Open source under MIT</span>
                 <div class="social-links">
                     <a href="https://github.com/lokeshpapana/tokensaver" target="_blank" rel="noopener" aria-label="GitHub">
                         <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.305-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.81 1.102.81 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-                    </a>
-                    <a href="https://twitter.com" target="_blank" rel="noopener" aria-label="Twitter">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-12.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z"/></svg>
                     </a>
                 </div>
             </div>
         </div>
     </footer>
-</body>
-
     <!-- Loading Overlay -->
     <div class="loading-overlay" id="loadingOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Converting">
         <div class="loading-content">
@@ -585,4 +607,5 @@ curl -X POST "https://api.tokensaver.dev/api/convert-batch?mode=dense" \
     <div class="toast-container" id="toastContainer" aria-live="polite" aria-label="Notifications"></div>
 
     <script type="module" src="/src/main.ts"></script>
+</body>
 </html>

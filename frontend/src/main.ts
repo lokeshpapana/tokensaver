@@ -1,29 +1,54 @@
-// TokenSaver v2.1 - Main Application
-import { initializeApp } from 'firebase/app';
-import { getAuth, setPersistence, browserLocalPersistence, signInAnonymously } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+// TokenSaver demo application
+import JSZip from 'jszip';
 
-// Firebase config - uses env vars in production
-const firebaseConfig = {
-    apiKey: import.meta.env.PUBLIC_FIREBASE_API_KEY || "demo-api-key",
-    authDomain: import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN || "demo-project.firebaseapp.com",
-    projectId: import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || "demo-project",
-    storageBucket: import.meta.env.PUBLIC_FIREBASE_STORAGE_BUCKET || "demo-project.appspot.com",
-    messagingSenderId: import.meta.env.PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "123456789",
-    appId: import.meta.env.PUBLIC_FIREBASE_APP_ID || "1:123456789:web:abcdef"
+const API_BASE = import.meta.env.PUBLIC_API_BASE || '/api';
+const EXAMPLES: Record<string, string> = {
+    python: `def summarize(items):
+    total = sum(items)
+    average = total / len(items) if items else 0
+    return {
+        "count": len(items),
+        "total": total,
+        "average": round(average, 2),
+    }
+
+samples = [12, 18, 24, 31]
+print(summarize(samples))`,
+    json: `{
+  "project": "TokenSaver",
+  "purpose": "Render text as PNG pages",
+  "inputs": ["plain text", "code", "documentation"],
+  "output": {
+    "format": "PNG",
+    "supports_multiple_pages": true
+  }
+}`,
+    notes: `Demo checklist
+
+1. Paste text or load a sample.
+2. Compare approximate text and image token counts.
+3. Convert the input into PNG page(s).
+4. Preview the actual output.
+5. Download a PNG or a ZIP of every page.
+
+Image-token billing depends on the model and provider.`,
 };
+const TEXT_FILE_EXTENSIONS = new Set(
+    'txt py js ts jsx tsx json jsonl md html htm css xml yaml yml toml ini cfg csv tsv log sql sh bash rb go rs java c cpp h hpp cs php swift kt r scala dart vue svelte'.split(' ')
+);
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+interface RenderedPage {
+    page: number;
+    total_pages: number;
+    width: number;
+    height: number;
+    tokens: number;
+    data: string;
+}
 
-setPersistence(auth, browserLocalPersistence).catch(console.error);
-
-// ============================================================
-// Constants & Config
-// ============================================================
-const API_BASE = import.meta.env.VITE_API_BASE || '/api';
-const CIRCUMFERENCE = 2 * Math.PI * 22; // for 48px progress ring
+let renderedPages: RenderedPage[] = [];
+let estimateRequestId = 0;
+let conversionRequestId = 0;
 
 // ============================================================
 // Utility Functions
@@ -47,17 +72,6 @@ function countWords(text: string): number {
     return text.trim() ? text.trim().split(/\s+/).length : 0;
 }
 
-function updateProgress(percent: number, text?: string) {
-    const circle = $('progressRing')?.querySelector('.progress-ring__circle');
-    const textEl = $('progressText');
-    if (circle) circle.style.strokeDashoffset = String(CIRCUMFERENCE - (percent / 100) * CIRCUMFERENCE);
-    if (textEl) textEl.textContent = Math.round(percent) + '%';
-    if (text) {
-        const loadingText = document.getElementById('loadingText');
-        if (loadingText) loadingText.textContent = text;
-    }
-}
-
 function showLoading(show: boolean, text?: string) {
     const overlay = $('loadingOverlay');
     if (overlay) {
@@ -74,33 +88,26 @@ function showToast(message: string, type: 'success' | 'error' = 'success') {
     const container = $('toastContainer');
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.innerHTML = `
-        <div class="toast-icon">
+    const icon = document.createElement('div');
+    icon.className = 'toast-icon';
+    icon.innerHTML = `
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
                 ${type === 'success'
                     ? '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'
                     : '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'}
             </svg>
-        </div>
-        <span class="toast-message">${message}</span>
-        <button class="toast-close" aria-label="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     `;
+    const messageElement = document.createElement('span');
+    messageElement.className = 'toast-message';
+    messageElement.textContent = message;
+    const close = document.createElement('button');
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>';
+    toast.append(icon, messageElement, close);
     container.appendChild(toast);
-    toast.querySelector('.toast-close')?.addEventListener('click', () => toast.remove());
+    close.addEventListener('click', () => toast.remove());
     setTimeout(() => toast.remove(), 5000);
-}
-
-// ============================================================
-// Auth & User State
-// ============================================================
-let currentUser: any = null;
-let currentTier = 'free';
-
-function initAuth() {
-    // Try anonymous sign-in for dev mode
-    if (import.meta.env.PUBLIC_FIREBASE_API_KEY?.startsWith('demo')) {
-        signInAnonymously(auth).catch(console.error);
-    }
 }
 
 // ============================================================
@@ -193,32 +200,40 @@ function initTextInput() {
     const input = $('inputText') as HTMLTextAreaElement;
     const countEl = $('inputCount');
     const outputInfo = $('outputInfo');
-    let estimateTimeout: number;
+    const convertButton = $('convertBtn') as HTMLButtonElement;
+    let estimateTimeout: number | undefined;
 
     function updateCount() {
         const text = input.value;
         const words = countWords(text);
         const chars = text.length;
         if (countEl) countEl.textContent = `${words} words, ${chars} chars`;
-        if (outputInfo && !text) outputInfo.textContent = 'Ready to convert';
+        convertButton.disabled = !text.trim();
+        if (outputInfo && !text.trim() && renderedPages.length === 0) outputInfo.textContent = 'Your preview will appear here';
     }
 
     input?.addEventListener('input', () => {
         updateCount();
+        clearGeneratedOutput();
         if (estimateTimeout) clearTimeout(estimateTimeout);
-        // Auto-estimate after 500ms of no typing
         estimateTimeout = window.setTimeout(estimateTokens, 500);
-    });
-
-    input?.addEventListener('paste', () => {
-        setTimeout(updateCount, 0);
     });
 
     updateCount();
 }
 
-function countWords(text: string): number {
-    return text.trim() ? text.trim().split(/\s+/).length : 0;
+function clearGeneratedOutput() {
+    conversionRequestId += 1;
+    renderedPages = [];
+    const preview = $('outputPreview');
+    const placeholder = document.createElement('div');
+    placeholder.className = 'preview-empty';
+    placeholder.innerHTML = '<strong>Your PNG preview will appear here</strong><span>Run the sample or enter text and convert.</span>';
+    preview.replaceChildren(placeholder);
+    $('downloadPng').toggleAttribute('disabled', true);
+    $('downloadZip').toggleAttribute('disabled', true);
+    const outputInfo = $('outputInfo');
+    if (outputInfo) outputInfo.textContent = 'Preview updates after conversion';
 }
 
 // ============================================================
@@ -234,17 +249,26 @@ function initFileUpload() {
 
         if (file.size > 10 * 1024 * 1024) {
             showToast('File too large. Max 10MB.', 'error');
+            fileInput.value = '';
             return;
         }
 
-        const text = await file.text();
-        const textarea = document.getElementById('inputText') as HTMLTextAreaElement;
-        if (textarea) {
-            textarea.value = text;
-            textarea.dispatchEvent(new Event('input'));
+        const extension = file.name.split('.').pop()?.toLowerCase() || '';
+        if (!TEXT_FILE_EXTENSIONS.has(extension)) {
+            showToast('Choose a plain-text or code file.', 'error');
+            fileInput.value = '';
+            return;
         }
-        showToast(`Loaded ${file.name}`);
-        if (e.target) (e.target as HTMLInputElement).value = '';
+
+        try {
+            inputText.value = await file.text();
+            inputText.dispatchEvent(new Event('input'));
+            showToast(`Loaded ${file.name}`);
+        } catch {
+            showToast('Could not read this file as text.', 'error');
+        } finally {
+            fileInput.value = '';
+        }
     });
 }
 
@@ -258,45 +282,54 @@ async function estimateTokens() {
         return;
     }
 
+    const requestId = ++estimateRequestId;
+    const status = $('estimateStatus');
+    status.textContent = 'Estimating with approximate token heuristics…';
+
     try {
         const data = await apiRequest('/estimate?mode=dense', {
             method: 'POST',
             body: JSON.stringify({ text: inputText, mode: 'dense' }),
         });
+        if (requestId !== estimateRequestId) return;
 
-        const statText = $('statTextTokens');
-        const statImage = $('statImageTokens');
-        const statSavings = $('statSavings');
-        const statRatio = $('statRatio');
-
-        if (statText) statText.textContent = formatTokenCount(data.text_tokens);
-        if (statImage) statImage.textContent = formatTokenCount(data.estimated_image_tokens);
-        if (statSavings) statSavings.textContent = data.estimated_savings_percent + '%';
-        if (statRatio) statRatio.textContent = data.estimated_savings_percent > 0
-            ? (data.text_tokens / Math.max(data.estimated_image_tokens, 1)).toFixed(1) + 'x'
-            : '0x';
-
-        updateProgress(Math.min(100, data.estimated_savings_percent + 20));
-
-        const infoEl = document.getElementById('outputInfo');
-        if (infoEl) infoEl.textContent = data.would_be_worse
-            ? '⚠ Image would cost more tokens'
-            : `~${formatTokenCount(data.estimated_image_tokens)} image tokens`;
+        $('statTextTokens').textContent = formatTokenCount(data.text_tokens);
+        $('statImageTokens').textContent = formatTokenCount(data.estimated_image_tokens);
+        setTokenChange(data.estimated_savings_percent);
+        $('statRatio').textContent = `${(data.text_tokens / Math.max(data.estimated_image_tokens, 1)).toFixed(1)}x`;
+        status.textContent = data.would_be_worse
+            ? 'This heuristic estimates the image may use more tokens than the text. Actual billing varies by model/provider.'
+            : 'Estimate ready. Actual image-token billing varies by model/provider.';
 
     } catch (e) {
-        console.error('Estimate failed:', e);
-        resetStats();
+        if (requestId !== estimateRequestId) return;
+        console.warn('Estimate failed:', e);
+        status.textContent = 'Estimate unavailable right now. You can still try converting your text.';
     }
 }
 
+function formatTokenChange(percent: number): string {
+    if (percent > 0) return `${percent}% fewer`;
+    if (percent < 0) return `${Math.abs(percent)}% more`;
+    return 'About the same';
+}
+
+function setTokenChange(percent: number) {
+    const change = $('statChange');
+    change.textContent = formatTokenChange(percent);
+    change.classList.toggle('savings', percent > 0);
+    change.classList.toggle('loss', percent < 0);
+}
+
 function resetStats() {
-    ['statTextTokens', 'statImageTokens', 'statSavings', 'statRatio'].forEach(id => {
-        const el = $(id);
-        if (el) el.textContent = id === 'statSavings' ? '0%' : '0';
-    });
-    updateProgress(0);
-    const infoEl = document.getElementById('outputInfo');
-    if (infoEl) infoEl.textContent = 'Ready to convert';
+    estimateRequestId += 1;
+    $('statTextTokens').textContent = '—';
+    $('statImageTokens').textContent = '—';
+    const change = $('statChange');
+    change.textContent = '—';
+    change.classList.remove('savings', 'loss');
+    $('statRatio').textContent = '—';
+    $('estimateStatus').textContent = 'Add text to see a rough estimate. Actual image-token billing varies by model/provider.';
 }
 
 // ============================================================
@@ -311,6 +344,9 @@ async function convertToPng() {
 
     const convertBtn = $('convertBtn') as HTMLButtonElement;
     const originalHtml = convertBtn?.innerHTML;
+    const requestId = ++conversionRequestId;
+    estimateRequestId += 1;
+    $('estimateStatus').textContent = 'Converting your text into PNG page(s)…';
 
     try {
         showLoading(true, 'Converting to dense PNG...');
@@ -324,127 +360,140 @@ async function convertToPng() {
             method: 'POST',
             body: JSON.stringify({ text: inputText }),
         });
+        if (requestId !== conversionRequestId) return;
+        if (!Array.isArray(data.pages) || data.pages.length === 0) {
+            throw new Error('The converter returned no image pages.');
+        }
 
-        // Update output
-        const outputText = $('outputText') as HTMLTextAreaElement;
-        if (outputText) outputText.value = data.pages[0]?.data || '';
+        renderedPages = data.pages;
+        renderPages(renderedPages);
+        $('downloadPng').toggleAttribute('disabled', renderedPages.length === 0);
+        $('downloadZip').toggleAttribute('disabled', renderedPages.length === 0);
 
-        // Update stats
         if (data.stats) {
-            const statText = $('statTextTokens');
-            const statImage = $('statImageTokens');
-            const statSavings = $('statSavings');
-            const statRatio = $('statRatio');
-            if (statText) statText.textContent = data.stats.text_tokens_display;
-            if (statImage) statImage.textContent = data.stats.image_tokens_display;
-            if (statSavings) statSavings.textContent = data.stats.savings_percent + '%';
-            if (statRatio) statRatio.textContent = data.stats.compression_ratio + 'x';
-            updateProgress(Math.min(100, data.stats.savings_percent + 5));
+            $('statTextTokens').textContent = data.stats.text_tokens_display;
+            $('statImageTokens').textContent = data.stats.image_tokens_display;
+            setTokenChange(data.stats.savings_percent);
+            $('statRatio').textContent = `${data.stats.compression_ratio}x`;
         }
 
-        // Update output info
-        const infoEl = document.getElementById('outputInfo');
-        if (infoEl && data.pages[0]) {
-            infoEl.textContent = `${data.pages[0].width}×${data.pages[0].height} • ${data.pages[0].tokens} tokens`;
-        }
-
+        $('outputInfo').textContent = `${renderedPages.length} PNG page${renderedPages.length === 1 ? '' : 's'} ready`;
+        $('estimateStatus').textContent = 'Conversion complete. These token counts are estimates; actual image billing varies by model/provider.';
         showToast('Conversion complete!', 'success');
 
-    } catch (err: any) {
-        showToast(err.message || 'Conversion failed', 'error');
-        resetStats();
+    } catch (err) {
+        if (requestId !== conversionRequestId) return;
+        const message = err instanceof Error ? err.message : 'Conversion failed.';
+        $('estimateStatus').textContent = `Conversion failed: ${message}`;
+        showToast(message, 'error');
     } finally {
-        showLoading(false);
-        convertBtn && (convertBtn.disabled = false);
-        convertBtn && (convertBtn.innerHTML = originalHtml);
+        if (requestId === conversionRequestId) {
+            showLoading(false);
+            convertBtn && (convertBtn.disabled = !(document.getElementById('inputText') as HTMLTextAreaElement).value.trim());
+            convertBtn && (convertBtn.innerHTML = originalHtml);
+        }
     }
 }
 
 // ============================================================
 // Download Helpers
 // ============================================================
-function downloadBase64(base64: string, filename: string) {
+function renderPages(pages: RenderedPage[]) {
+    const preview = $('outputPreview');
+    const fragment = document.createDocumentFragment();
+
+    pages.forEach((page) => {
+        const figure = document.createElement('figure');
+        figure.className = 'preview-page';
+        const image = document.createElement('img');
+        image.src = page.data;
+        image.alt = `Generated PNG page ${page.page} of ${page.total_pages}`;
+        image.loading = 'lazy';
+        const caption = document.createElement('figcaption');
+        caption.textContent = `Page ${page.page}/${page.total_pages} · ${page.width} × ${page.height}px · about ${formatTokenCount(page.tokens)} image tokens`;
+        figure.append(image, caption);
+        fragment.append(figure);
+    });
+
+    preview.replaceChildren(fragment);
+}
+
+function loadExample(name = 'python') {
+    const example = EXAMPLES[name];
+    if (!example) {
+        showToast('That example is unavailable.', 'error');
+        return;
+    }
+
+    const input = $('inputText') as HTMLTextAreaElement;
+    input.value = example;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+}
+
+function dataUrlToPng(dataUrl: string): Blob {
+    const encoded = dataUrl.split(',')[1];
+    if (!encoded) throw new Error('The generated image data is invalid.');
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+    }
+    return new Blob([bytes], { type: 'image/png' });
+}
+
+function saveBlob(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = base64;
+    link.href = url;
     link.download = filename;
     link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function initDownloads() {
-    const outputText = $('outputText') as HTMLTextAreaElement;
-
-    $('copyOutput')?.addEventListener('click', async () => {
-        if (!outputText?.value) { showToast('Nothing to copy', 'error'); return; }
-        try {
-            await navigator.clipboard.writeText(outputText.value);
-            showToast('Base64 copied to clipboard!');
-        } catch { showToast('Failed to copy', 'error'); }
+    $('loadSample')?.addEventListener('click', () => loadExample());
+    $('runSample')?.addEventListener('click', async () => {
+        loadExample();
+        await convertToPng();
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-sample]').forEach((button) => {
+        button.addEventListener('click', () => loadExample(button.dataset.sample));
     });
 
     $('downloadPng')?.addEventListener('click', () => {
-        if (!outputText?.value) { showToast('No image to download', 'error'); return; }
-        const b64 = outputText.value;
-        const byteString = atob(b64.split(',')[1]);
-        const ab = new ArrayBuffer(byteString.length);
-        const ia = new Uint8Array(ab);
-        for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
-        const blob = new Blob([ab], { type: 'image/png' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `tokensaver_${Date.now()}.png`;
-        link.click();
-        URL.revokeObjectURL(url);
+        if (!renderedPages[0]) { showToast('Convert text before downloading an image.', 'error'); return; }
+        saveBlob(dataUrlToPng(renderedPages[0].data), `tokensaver_page_${renderedPages[0].page}.png`);
     });
 
     $('downloadZip')?.addEventListener('click', async () => {
-        if (!outputText?.value) { showToast('No image to zip', 'error'); return; }
+        if (renderedPages.length === 0) { showToast('Convert text before downloading pages.', 'error'); return; }
         try {
-            const JSZip = (window as any).JSZip;
             const zip = new JSZip();
-            const b64 = outputText.value.split(',')[1];
-            zip.file(`tokensaver_${Date.now()}.png`, b64, { base64: true });
+            renderedPages.forEach((page) => {
+                zip.file(`tokensaver_page_${page.page}.png`, page.data.split(',')[1], { base64: true });
+            });
             const blob = await zip.generateAsync({ type: 'blob' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `tokensaver_${Date.now()}.zip`;
-            link.click();
-            URL.revokeObjectURL(url);
-            showToast('ZIP downloaded!');
-        } catch { showToast('Failed to create ZIP', 'error'); }
+            saveBlob(blob, `tokensaver_pages_${Date.now()}.zip`);
+            showToast(`Downloaded ${renderedPages.length} PNG page${renderedPages.length === 1 ? '' : 's'} as ZIP.`);
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : 'Failed to create ZIP.', 'error');
+        }
     });
 
     $('clearInput')?.addEventListener('click', () => {
-        const input = document.getElementById('inputText') as HTMLTextAreaElement;
-        const output = document.getElementById('outputText') as HTMLTextAreaElement;
-        if (input) { input.value = ''; input.dispatchEvent(new Event('input')); }
-        if (output) output.value = '';
+        const input = $('inputText') as HTMLTextAreaElement;
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+        clearGeneratedOutput();
         resetStats();
     });
-}
-
-// ============================================================
-// API Request Helper
-// ============================================================
-async function apiRequest(endpoint: string, options: RequestInit = {}) {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-        ...options,
-        headers: { 'Content-Type': 'application/json', ...options.headers as Record<string, string> },
-    });
-    if (!response.ok) {
-        let detail = `HTTP ${response.status}`;
-        try { const err = await response.json(); detail = err.detail || detail; } catch {}
-        throw new Error(detail);
-    }
-    return response.json();
 }
 
 // ============================================================
 // Initialize
 // ============================================================
 function init() {
-    initAuth();
     initTheme();
     initMobileMenu();
     initTextInput();
@@ -453,8 +502,6 @@ function init() {
 
     // Event listeners
     $('convertBtn')?.addEventListener('click', convertToPng);
-    $('estimateBtn')?.addEventListener('click', estimateTokens);
-    $('checkAiBtn')?.addEventListener('click', () => showToast('AI check coming soon', 'error'));
     $('estimateBtn')?.addEventListener('click', estimateTokens);
 
     // Keyboard shortcuts
@@ -469,7 +516,7 @@ function init() {
         }
     });
 
-    console.log('TokenSaver v2.1 ready');
+    console.log('TokenSaver demo ready');
 }
 
 if (document.readyState === 'loading') {

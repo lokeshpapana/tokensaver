@@ -28,13 +28,7 @@
 4. Framework: Astro (auto-detected)
 4. Environment Variables:
    ```
-   PUBLIC_FIREBASE_API_KEY=your-api-key
-   PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-   PUBLIC_FIREBASE_PROJECT_ID=your-project-id
-   PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
-   PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
-   PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
-   VITE_API_BASE=https://your-backend.onrender.com/api
+   PUBLIC_API_BASE=https://your-backend.onrender.com/api
    ```
 
 ---
@@ -74,7 +68,7 @@ python -m uvicorn app:app --reload --port 8000
 # Terminal 2: Frontend
 cd frontend
 cp .env.example .env
-# Set VITE_API_BASE=http://localhost:8000/api in .env
+# Set PUBLIC_API_BASE=http://localhost:8000/api in .env
 npm ci
 npm run dev
 ```

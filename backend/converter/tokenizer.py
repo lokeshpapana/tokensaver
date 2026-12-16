@@ -120,7 +120,12 @@ def calculate_savings(text: str, pages: List[PageResult]) -> SavingsResult:
 
     chars_per_token = chars_total / max(total_image_tokens, 1)
 
-    if savings_percent > 30:
+    if savings_percent < 0:
+        recommendation = (
+            f"Image is estimated to use {abs(savings_percent)}% more tokens than text. "
+            "Sending the original text may be more efficient."
+        )
+    elif savings_percent > 30:
         recommendation = f"Excellent compression ({savings_percent}% savings). Dense text works great."
     elif savings_percent > 0:
         recommendation = f"Good compression ({savings_percent}% savings). Try 'dense' mode for more."
@@ -133,10 +138,10 @@ def calculate_savings(text: str, pages: List[PageResult]) -> SavingsResult:
         text_tokens=text_tokens,
         image_tokens_per_page=image_tokens_per_page[0] if image_tokens_per_page else 0,
         total_image_tokens=total_image_tokens,
-        savings_percent=max(savings_percent, 0.0),
+        savings_percent=savings_percent,
         chars_total=chars_total,
         pages=len(pages),
-        compression_ratio=max(compression_ratio, 1.0),
+        compression_ratio=compression_ratio,
         chars_per_page=chars_per_page,
         chars_per_token=round(chars_per_token, 1),
         mode=mode,
