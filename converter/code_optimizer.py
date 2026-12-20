@@ -99,3 +99,27 @@ def optimize_code(text: str, ext: str = ".py", aggressive: bool = False) -> str:
     result = _remove_empty_lines(result, max_consecutive=0 if aggressive else 1)
 
     return result
+
+
+def get_compression_estimate(original: str, optimized: str) -> dict:
+    """Return deterministic size and line-count metrics for an optimization run.
+
+    The UI and diagnostic scripts use this helper to report the effect of
+    formatting-only optimization without treating the result as a tokenization
+    guarantee.  Percentages are based on UTF-8 byte length and are safe for an
+    empty input.
+    """
+    original = original or ""
+    optimized = optimized or ""
+    original_bytes = len(original.encode("utf-8"))
+    optimized_bytes = len(optimized.encode("utf-8"))
+    reduction = 0.0 if original_bytes == 0 else (1 - optimized_bytes / original_bytes) * 100
+    return {
+        "original_lines": len(original.splitlines()),
+        "optimized_lines": len(optimized.splitlines()),
+        "original_chars": len(original),
+        "optimized_chars": len(optimized),
+        "original_bytes": original_bytes,
+        "optimized_bytes": optimized_bytes,
+        "reduction_percent": round(max(0.0, reduction), 2),
+    }
