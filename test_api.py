@@ -1,47 +1,38 @@
-import requests
-import json
+"""In-process API smoke tests."""
 
-BASE_URL = "http://localhost:8000"
+from fastapi.testclient import TestClient
 
-# Test health endpoint
-resp = requests.get(f"{BASE_URL}/api/health")
-print(f"Health: {resp.json()}")
+from app import app
 
-# Create a test file
-test_content = """def hello():
-    print("Hello World")
-    return True
 
-class Calculator:
-    def add(self, a, b):
-        return a + b
+client = TestClient(app)
 
-    def multiply(self, a, b):
-        return a * b
-""" * 100
 
-# Test single file conversion
-files = {'file': ('test.py', test_content.encode(), 'text/plain')}
-resp = requests.post(f"{BASE_URL}/api/convert?mode=standard", files=files)
-data = resp.json()
-print(f"\nConversion result:")
-print(f"  File: {data['filename']}")
-print(f"  Mode: {data.get('mode', 'N/A')}")
-print(f"  Characters: {data['stats']['characters']}")
-print(f"  Text tokens: {data['stats']['text_tokens_display']}")
-print(f"  Image tokens: {data['stats']['image_tokens_display']}")
-print(f"  Savings: {data['stats']['savings_percent']}%")
-print(f"  Pages: {data['stats']['pages']}")
-print(f"  Recommendation: {data['stats'].get('recommendation', 'N/A')}")
+def test_health() -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
 
-# Test API key generation
-resp = requests.post(f"{BASE_URL}/api/keys/generate?tier=free&description=test-key")
-key_data = resp.json()
-print(f"\nAPI Key generated:")
-print(f"  Key: {key_data['api_key'][:20]}...")
-print(f"  Tier: {key_data['tier']}")
 
-# Test with API key
-headers = {'X-API-Key': key_data['api_key']}
-resp = requests.get(f"{BASE_URL}/api/keys/check", headers=headers)
-print(f"\nKey check: {resp.json()}")
+def test_convert_file() -> None:
+    content = b"def hello():\n    return True\n" * 100
+    response = client.post(
+        "/api/convert?mode=standard",
+        files={"file": ("test.py", content, "text/plain")},
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["success"] is True
+    assert data["filename"] == "test.py"
+    assert data["stats"]["characters"] == len(content)
+    assert data["pages"]
+
+
+def test_api_key_round_trip() -> None:
+    generated = client.post("/api/keys/generate?tier=free&description=pytest")
+    assert generated.status_code == 200
+    api_key = generated.json()["api_key"]
+
+    checked = client.get("/api/keys/check", headers={"X-API-Key": api_key})
+    assert checked.status_code == 200
+    assert checked.json()["tier"] == "free"
